@@ -1,4 +1,4 @@
-# OneMalPSU
+# Efficient One-Way Private Set Union Secure Against Malicious Senders from Symmetric-Key Techniques
 
 ## Build
 
