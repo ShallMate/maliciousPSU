@@ -1,0 +1,148 @@
+% USENIX Security '27 Phase-2 review copy. Compile beside usenix-2020-09.sty.
+% For the final camera-ready copy, load usenixbadges with the options awarded by the AEC.
+\documentclass[letterpaper,twocolumn,10pt]{article}
+% XeTeX provides native PDF links; breakurl installs a dvips-only shipout hook.
+\ifdefined\XeTeXversion
+  \makeatletter
+  \disable@package@load{breakurl}{}
+  \makeatother
+\fi
+\usepackage{hyperref}
+\usepackage{usenix-2020-09}
+\ifdefined\XeTeXversion
+  \microtypesetup{spacing=false,kerning=false}
+\fi
+\usepackage{fancyvrb}
+\usepackage{titling}
+\setlength{\droptitle}{-1.2cm}
+\DefineVerbatimEnvironment{shell}{Verbatim}{fontsize=\footnotesize}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\person}[3]{\href{mailto:#3}{#1}\textsuperscript{#2}}
+\hypersetup{hidelinks,pageanchor=false,pdftitle={USENIX Security '27 Artifact Appendix: Efficient One-Way Private Set Union Secure Against Malicious Senders from Symmetric-Key Techniques},pdfauthor={Guowei Ling, Peng Tang, Jingwei Hu, Xiangfu Song, Haiyang Xue, Weidong Qiu}}
+\title{USENIX Security '27 Artifact Appendix:\\ Efficient One-Way Private Set Union Secure Against Malicious Senders from Symmetric-Key Techniques}
+\author{\person{Guowei Ling}{1}{gw_ling@sjtu.edu.cn}, \person{Peng Tang}{1}{tangpeng@sjtu.edu.cn}, \person{Jingwei Hu}{2}{davidhu@ntu.edu.sg}, \person{Xiangfu Song}{3}{bintasong@gmail.com},\\
+\person{Haiyang Xue}{4}{haiyangxue@smu.edu.sg}, \person{Weidong Qiu}{1}{qiuwd@sjtu.edu.cn}\\[2pt]
+{\small \textsuperscript{1}Shanghai Jiao Tong University, China \quad \textsuperscript{2}Beijing Institute of Technology}\\
+{\small \textsuperscript{3}Nanyang Technological University \quad \textsuperscript{4}Singapore Management University}}
+\date{}
+\begin{document}
+\maketitle
+\appendix
+\section{Artifact Appendix}
+\subsection{Abstract}
+We implemented the one-way private set union (PSU) protocols for malicious senders (Figures~13 and~14) and semi-honest parties (Figure~19) in C++. A single Bash script runs both parties and measures time and communication. It also runs the membership tests, private set operations and Figure~15 network experiments. We request the \emph{Artifacts Functional} and \emph{Results Reproduced} badges.
+
+\subsection{Description \& Requirements}
+\subsubsection{Security, privacy, and ethical concerns}
+The sender and receiver generate synthetic test sets locally. Run the build and experiments as a regular user. Only system package installation needs administrator privileges. By default, the script applies traffic shaping to the loopback interface inside a private network namespace.
+
+\subsubsection{How to access}
+Download the \href{https://doi.org/10.5281/zenodo.24815467}{Zenodo release} or clone the \href{https://github.com/ShallMate/maliciousPSU/tree/6cf00331b5feff586858a16402c16ecc83caa630}{GitHub revision} used for evaluation. Both include the same protocol sources, build files, dependency patches and benchmark script. Each includes a README. For \emph{Artifacts Available}, the permanent identifier for this release is \href{https://doi.org/10.5281/zenodo.24815467}{doi:10.5281/zenodo.24815467}. Zenodo lists the deposit under CC BY 4.0 and links all versions through the \href{https://doi.org/10.5281/zenodo.24815466}{concept DOI}. The paper's Open Science section links to \url{https://anonymous.4open.science/r/maliciousPSU-6D88}.
+
+\subsubsection{Hardware dependencies}
+We ran both parties on an Intel Core i7-1165G7 with 16~GB of RAM. The default build requires an x86-64 Linux host with AVX-512 (F, BW, DQ and VL), AVX2, AES-NI, BMI2 and PCLMUL.
+
+\subsubsection{Software dependencies}
+The paper's experiments ran on Ubuntu 20.04. We tested the instructions below on Ubuntu 24.04 with GCC~13.3, CMake~3.28 and Ninja. CMake downloads and builds the third-party libraries on the first run. WAN emulation uses Linux \code{netem} and requires unprivileged user and network namespaces.
+
+\subsubsection{Benchmarks}
+Each party holds $n=2^k$ items. The sets have 700 items in common at every size in the paper. The PSU and membership benchmarks use $k\in\{12,14,16,18,20\}$. The four set operations in Tables~4--7 use $k\in\{12,16,20\}$. The script uses one thread per party, Silent OT and batches of $2^{15}$ items. In the CSV files, RR22 denotes Baxos and BPSY23 denotes BandOKVS. LAN trials use unshaped loopback. For the WAN columns in the tables, the script sets the bandwidth to 200 or 100~Mbps, the round-trip time (RTT) to 20~ms and packet loss to zero.
+
+\subsection{Set-up}
+\subsubsection{Installation}
+Start in an empty directory on Ubuntu 24.04. In Bash, install the packages below, fetch the source from either Zenodo or GitHub, then follow the common build step.
+\begin{shell}
+sudo apt-get update
+sudo apt-get install -y build-essential cmake \
+  ninja-build git ca-certificates patch autoconf \
+  automake libtool iproute2 util-linux wget unzip
+\end{shell}
+\noindent\textbf{Zenodo.} Check that \code{md5sum} prints \code{OK} before extracting the archive.
+\begin{shell}
+base=https://zenodo.org/api/records/24815467
+z=onemalpsu-usenixsecurity27.zip
+wget -O "$z" "$base/files/$z/content"
+hash=1d75f6ce6a332aa375596b85e59779d7
+printf '%s  %s\n' "$hash" "$z" | md5sum -c -
+unzip -q "$z" -d onemalpsu
+\end{shell}
+\noindent\textbf{GitHub.} Clone the repository and check out the commit that matches the release.
+\begin{shell}
+repo=https://github.com/ShallMate/maliciousPSU.git
+git clone "$repo" onemalpsu
+git -C onemalpsu switch --detach \
+  6cf00331b5feff586858a16402c16ecc83caa630
+\end{shell}
+\noindent\textbf{Build.} From the directory containing \code{onemalpsu}, run
+\begin{shell}
+cd onemalpsu
+cmake -S . -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DPARALLEL_FETCH=4
+cmake --build build --parallel 4 --target \
+  onemalpsu_sender onemalpsu_receiver
+\end{shell}
+
+\subsubsection{Basic Test}
+The following LAN test takes about a minute. It runs the two malicious-sender protocols with both oblivious key-value store (OKVS) implementations at $n=4096$. Keep this shell open for the remaining commands.
+\begin{shell}
+run=./run_paper_experiments.sh
+"$run" --groups table2 --sizes 12 --profiles lan \
+  --runs 1 --output-dir results/smoke
+wc -l results/smoke/table2.csv
+grep -h 'union_size=' results/smoke/logs/*.log
+\end{shell}
+A successful run ends with \code{failures=0}. The CSV has four data rows and a header. In each trial log, the receiver should print \code{union_size=7492}, since $4096+4096-700=7492$. It also checks the elements against the expected union. The same log records the security mode, OKVS, thread count and equality-tag width.
+
+\subsection{Evaluation workflow}
+\subsubsection{Major Claims}
+\textbf{C1. PSU performance (E1, Sections 6.1--6.2).} On LAN with RR22 and $n=2^{20}$, the main protocol takes 13.05~s and communicates 518.02~MiB. Its leakage-resistant variant takes 40.27~s and communicates 536.14~MiB (Table~2). For the semi-honest protocol, Table~3 reports 10.33~s and 349.72~MiB. To compute speedups against the published baselines, divide the PGT26 time (155.48~s, Table~2) or the TBZ$^{+}$25 time (118.41~s, Table~3) by the measured time for the corresponding protocol. A fresh measurement of either baseline requires its separate executable.
+
+\textbf{C2. Set operations and membership tests (E2, Tables 4--7 and 9).} Tables~4--7 give the time and communication for four private set operations. Table~9 shows the cost of keeping the equality result secret-shared. At $n=2^{20}$, EMQRPMT takes 10.69~s on LAN and ESSMQRPMT takes 37.80~s.
+
+\textbf{C3. Effect of bandwidth (E3, Section 6.3).} Figures~15c--d fix $n=2^{20}$ and RTT at 20~ms. Increasing bandwidth from 50 to 300~Mbps reduces runtime from 99.21 to 28.41~s for the main malicious-sender protocol and from 76.11 to 28.37~s for the semi-honest protocol. Both use RR22.
+
+\subsubsection{Experiments}
+The first invocation below lists the configurations. The second runs E1--E3. For a single experiment, set \code{out} and use its group command below. To resume an interrupted run, use the same output directory. The script skips completed configurations. Each experiment needs about five minutes of hands-on time.
+\begin{shell}
+out=results/ae
+"$run" --dry-run --runs 3
+"$run" --runs 3 --output-dir "$out"
+\end{shell}
+
+\textbf{E1. End-to-end PSU (C1).} Allow one to two hours. At the speeds reported in Tables~2 and~3, three trials per point take about 64 minutes including the pauses between trials. The script writes 60 data rows for Table~2 and 30 for Table~3. Table~8 reuses the semi-honest PSU rows from Table~3.
+\begin{shell}
+"$run" --groups table2,table3 --runs 3 \
+  --output-dir "$out"
+awk -F, '$5==20 && $6=="lan"' "$out/table2.csv"
+\end{shell}
+The \code{awk} command selects the four Table~2 rows at $n=2^{20}$ on LAN. In our rerun, the RR22 protocols in Figures~13 and~14 took 15.16 and 46.17~s and communicated 518.021 and 536.142~MiB, respectively. For the BPSY23 rows, compare the measured communication with 503.10 and 526.46~MiB in the paper.
+
+\textbf{E2. Extensions and membership tests (C2).} Allow an hour for this group. The estimate from the paper's timings is 35 minutes including pauses.
+\begin{shell}
+g=table4,table5,table6,table7,table8
+"$run" --groups "$g" --runs 3 --output-dir "$out"
+awk -F, '$5==20 && $6=="lan"' "$out/table8.csv"
+\end{shell}
+Files \code{table4.csv} through \code{table7.csv} contain nine data rows each for PSI-CA, PSI, Card-sum and Card-secret-sharing, respectively. The 30 rows in \code{table8.csv} correspond to \textbf{Table~9} of the paper. The command selects the two LAN rows at $n=2^{20}$, where the paper reports 447.64~MiB for EMQRPMT and 465.76~MiB for ESSMQRPMT.
+
+\textbf{E3. Network sweeps (C3).} Reserve an overnight slot for the 162 trials. The time needed depends on how the host's TCP stack handles delay and packet loss.
+\begin{shell}
+"$run" --groups figure15 --runs 3 \
+  --output-dir "$out"
+awk -F, '$7=="bandwidth" && ($8==50 || $8==300)' \
+  "$out/figure15.csv"
+\end{shell}
+The 54 rows cover three protocols, each with six settings for RTT, six for bandwidth and six for packet loss. Each sweep varies one parameter and keeps the others at their reference settings of 200~Mbps, 20~ms RTT and zero loss. Use \code{variant}, \code{sweep} and \code{sweep_value} to match a row to Figure~15. For C3, the command above selects the 50 and 300~Mbps endpoints.
+
+\paragraph{Reading the measurements.}
+A full run writes 210 timing rows, 52 LAN communication values and 630 trial logs. The final status line should show \code{failures=0}. For each trial, the script takes the slower party's time and the larger of the two traffic totals. It reports the three-trial medians as \code{time_s} (seconds) and \code{communication_mb} (MiB, $2^{20}$ bytes). Match the protocol variant, OKVS, $k$ and network profile before comparing a row with the paper. CPU speed and network emulation affect elapsed time. In our rerun, all 30 communication values in Tables~2 and~3 were within 0.005~MiB of the published values. If the totals differ, the sender and receiver summaries in \code{logs/} show which party reported more traffic. For Table~7 at $k=16$, the receiver reported an extra 1~MiB in two of our three trials.
+
+\paragraph{Measurement scope.}
+Appendix~G specifies 128-bit EQ outputs and full-width SSEQ comparisons. The released code supports 64- and 80-bit tags. The benchmark uses 64-bit hash tags for equality, including the GMW inputs. Tables~4--7 also use an open membership vector. In the Table~7 benchmark, the receiver runs chosen OT and counts the set bits locally after timing ends. Figure~21 specifies EQOTE and a joint Hamming-weight computation on shares, so the benchmark timing does not cover the full protocol in that figure.
+
+\subsection{Version}
+\raggedright
+Based on the LaTeX template for Artifact Evaluation V20231005. Submission,
+reviewing and badging methodology followed for the evaluation of this artifact
+can be found at \url{https://secartifacts.github.io/usenixsec2027/}.
+\end{document}
